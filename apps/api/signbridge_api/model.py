@@ -47,7 +47,7 @@ class SignModel:
         except Exception as exc:
             self.error = f"بارگذاری مدل ناموفق بود: {exc}"
 
-    def predict(self, sequence):
+    def predict_details(self, sequence, top_k: int = 5):
         if not self.loaded:
             return None
         try:
@@ -56,8 +56,23 @@ class SignModel:
             with torch.no_grad():
                 logits = self.model(x)
                 probs = torch.softmax(logits, dim=-1)[0]
-                confidence, index = torch.max(probs, dim=-1)
-            return self.labels[int(index)], float(confidence)
+                count = min(max(1, int(top_k)), len(self.labels))
+                values, indices = torch.topk(probs, k=count)
+            top = [
+                {"label": self.labels[int(index)], "confidence": float(value)}
+                for value, index in zip(values, indices)
+            ]
+            return {
+                "label": top[0]["label"],
+                "confidence": top[0]["confidence"],
+                "topk": top,
+            }
         except Exception as exc:
             self.error = f"خطای inference: {exc}"
             return None
+
+    def predict(self, sequence):
+        details = self.predict_details(sequence, top_k=1)
+        if details is None:
+            return None
+        return details["label"], details["confidence"]
