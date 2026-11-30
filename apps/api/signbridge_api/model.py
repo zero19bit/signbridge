@@ -11,6 +11,7 @@ class SignModel:
         self.labels: list[str] = []
         self.loaded = False
         self.error: str | None = None
+        self.metadata: dict = {}
         default_path = Path(__file__).resolve().parents[3] / "ml" / "models" / "signbridge.pt"
         self.path = Path(os.getenv("SIGNBRIDGE_MODEL_PATH", str(default_path))).resolve()
         self._load()
@@ -31,6 +32,10 @@ class SignModel:
                     "مدل را با نسخه فعلی features.py دوباره آموزش دهید."
                 )
             labels = checkpoint["labels"]
+            self.metadata = {
+                key: checkpoint.get(key)
+                for key in ("dataset", "class_count", "train_samples", "validation_samples", "validation_accuracy", "test_accuracy")
+            }
             model = SignGRU(
                 input_dim=input_dim,
                 hidden=int(checkpoint.get("hidden", 128)),
