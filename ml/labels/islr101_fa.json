@@ -1,0 +1,406 @@
+{
+  "0": {
+    "fa": "آدرس",
+    "gloss": "Addres"
+  },
+  "1": {
+    "fa": "آمد",
+    "gloss": "Amad"
+  },
+  "2": {
+    "fa": "آسان",
+    "gloss": "AsAn"
+  },
+  "3": {
+    "fa": "آزمایشگاه",
+    "gloss": "Azmaeshgah"
+  },
+  "4": {
+    "fa": "دکتری",
+    "gloss": "PHD"
+  },
+  "5": {
+    "fa": "باران",
+    "gloss": "bArAn"
+  },
+  "6": {
+    "fa": "باید",
+    "gloss": "bAyad"
+  },
+  "7": {
+    "fa": "باز",
+    "gloss": "bAz"
+  },
+  "8": {
+    "fa": "بازدید کردن",
+    "gloss": "bAzdid kardan"
+  },
+  "9": {
+    "fa": "بازنشسته",
+    "gloss": "bAzneshasteh"
+  },
+  "10": {
+    "fa": "بد",
+    "gloss": "bad"
+  },
+  "11": {
+    "fa": "بد آمدن",
+    "gloss": "bad Amadan"
+  },
+  "12": {
+    "fa": "برف",
+    "gloss": "barf"
+  },
+  "13": {
+    "fa": "بسته",
+    "gloss": "basteh"
+  },
+  "14": {
+    "fa": "به‌دست آمدن",
+    "gloss": "bedast Amadan"
+  },
+  "15": {
+    "fa": "بیمار",
+    "gloss": "bimar"
+  },
+  "16": {
+    "fa": "بزرگ",
+    "gloss": "bozorg"
+  },
+  "17": {
+    "fa": "چه خبر",
+    "gloss": "che khabar"
+  },
+  "18": {
+    "fa": "چرا",
+    "gloss": "cherA"
+  },
+  "19": {
+    "fa": "چیه",
+    "gloss": "chiyeh"
+  },
+  "20": {
+    "fa": "کلاس",
+    "gloss": "class"
+  },
+  "21": {
+    "fa": "کامپیوتر",
+    "gloss": "computer"
+  },
+  "22": {
+    "fa": "کرونا",
+    "gloss": "corona"
+  },
+  "23": {
+    "fa": "دادن",
+    "gloss": "dAdan"
+  },
+  "24": {
+    "fa": "دانشگاه",
+    "gloss": "dAneshgAh"
+  },
+  "25": {
+    "fa": "دانشجو",
+    "gloss": "dAneshjoo"
+  },
+  "26": {
+    "fa": "داشتن",
+    "gloss": "dAshtan"
+  },
+  "27": {
+    "fa": "درس",
+    "gloss": "dars"
+  },
+  "28": {
+    "fa": "دیدن",
+    "gloss": "didan"
+  },
+  "29": {
+    "fa": "دیر",
+    "gloss": "dir"
+  },
+  "30": {
+    "fa": "دیروز",
+    "gloss": "diroz"
+  },
+  "31": {
+    "fa": "دکتر",
+    "gloss": "doctor"
+  },
+  "32": {
+    "fa": "دوست داشتن",
+    "gloss": "dost dAshtan"
+  },
+  "33": {
+    "fa": "امروز",
+    "gloss": "emroz"
+  },
+  "34": {
+    "fa": "امسال",
+    "gloss": "emsAl"
+  },
+  "35": {
+    "fa": "امشب",
+    "gloss": "emshab"
+  },
+  "36": {
+    "fa": "امتحان",
+    "gloss": "emtehAn"
+  },
+  "37": {
+    "fa": "اسم",
+    "gloss": "esm"
+  },
+  "38": {
+    "fa": "فردا",
+    "gloss": "fardA"
+  },
+  "39": {
+    "fa": "فارغ‌التحصیل",
+    "gloss": "faregh ol tahsil"
+  },
+  "40": {
+    "fa": "فرستادم",
+    "gloss": "ferstAdam"
+  },
+  "41": {
+    "fa": "گرفتن",
+    "gloss": "gereftan"
+  },
+  "42": {
+    "fa": "قبول شدن",
+    "gloss": "ghabol shodan"
+  },
+  "43": {
+    "fa": "ها",
+    "gloss": "hA"
+  },
+  "44": {
+    "fa": "حرف زدن",
+    "gloss": "harf zadan"
+  },
+  "45": {
+    "fa": "هندسه",
+    "gloss": "hendeseh"
+  },
+  "46": {
+    "fa": "هنر",
+    "gloss": "honar"
+  },
+  "47": {
+    "fa": "جواب دادن",
+    "gloss": "javAb dAdan"
+  },
+  "48": {
+    "fa": "جغرافیا",
+    "gloss": "jeography"
+  },
+  "49": {
+    "fa": "جست‌وجو",
+    "gloss": "jost o jo"
+  },
+  "50": {
+    "fa": "جزوه",
+    "gloss": "jozveh"
+  },
+  "51": {
+    "fa": "کارگاه",
+    "gloss": "kArgAh"
+  },
+  "52": {
+    "fa": "کم",
+    "gloss": "kam"
+  },
+  "53": {
+    "fa": "کتاب",
+    "gloss": "ketAb"
+  },
+  "54": {
+    "fa": "کتابخانه",
+    "gloss": "ketAb khAneh"
+  },
+  "55": {
+    "fa": "چه‌وقت",
+    "gloss": "key"
+  },
+  "56": {
+    "fa": "خوابگاه",
+    "gloss": "khAbgAh"
+  },
+  "57": {
+    "fa": "خواندن",
+    "gloss": "khAndan"
+  },
+  "58": {
+    "fa": "خواستن",
+    "gloss": "khAstan"
+  },
+  "59": {
+    "fa": "خانواده",
+    "gloss": "khanevadeh"
+  },
+  "60": {
+    "fa": "خوب",
+    "gloss": "khob"
+  },
+  "61": {
+    "fa": "خوشحال",
+    "gloss": "khosh hAl"
+  },
+  "62": {
+    "fa": "چه‌کسی",
+    "gloss": "ki"
+  },
+  "63": {
+    "fa": "کوچک",
+    "gloss": "kochak"
+  },
+  "64": {
+    "fa": "کدام",
+    "gloss": "kodAm"
+  },
+  "65": {
+    "fa": "کجا",
+    "gloss": "kojA"
+  },
+  "66": {
+    "fa": "کمک کردن",
+    "gloss": "komak kardan"
+  },
+  "67": {
+    "fa": "ما",
+    "gloss": "mA"
+  },
+  "68": {
+    "fa": "مقاله",
+    "gloss": "maghAleh"
+  },
+  "69": {
+    "fa": "من",
+    "gloss": "man"
+  },
+  "70": {
+    "fa": "مترو",
+    "gloss": "metro"
+  },
+  "71": {
+    "fa": "معدل",
+    "gloss": "moadel"
+  },
+  "72": {
+    "fa": "مهندس",
+    "gloss": "mohandes"
+  },
+  "73": {
+    "fa": "ناراحت",
+    "gloss": "nArAhat"
+  },
+  "74": {
+    "fa": "نه",
+    "gloss": "na"
+  },
+  "75": {
+    "fa": "نباید",
+    "gloss": "nabAyad"
+  },
+  "76": {
+    "fa": "نوشتن",
+    "gloss": "neveshtan"
+  },
+  "77": {
+    "fa": "استاد",
+    "gloss": "ostad"
+  },
+  "78": {
+    "fa": "راهنمایی کردن",
+    "gloss": "rAhnamai kardan"
+  },
+  "79": {
+    "fa": "رفتن",
+    "gloss": "raftan"
+  },
+  "80": {
+    "fa": "رشته تحصیلی",
+    "gloss": "reshteh tahsili"
+  },
+  "81": {
+    "fa": "ریاضی",
+    "gloss": "riyAzi"
+  },
+  "82": {
+    "fa": "ثبت‌نام کردن",
+    "gloss": "sabt nAm kardan"
+  },
+  "83": {
+    "fa": "سخت",
+    "gloss": "sakht"
+  },
+  "84": {
+    "fa": "سلام",
+    "gloss": "salAm"
+  },
+  "85": {
+    "fa": "شنیدن",
+    "gloss": "shenidan"
+  },
+  "86": {
+    "fa": "شیمی",
+    "gloss": "shimi"
+  },
+  "87": {
+    "fa": "شروع شدن",
+    "gloss": "shoroe shodan"
+  },
+  "88": {
+    "fa": "صحبت کردن",
+    "gloss": "sohbat kardan"
+  },
+  "89": {
+    "fa": "سخنرانی",
+    "gloss": "sokhanrAni"
+  },
+  "90": {
+    "fa": "تازه",
+    "gloss": "tAzeh"
+  },
+  "91": {
+    "fa": "تدریس کردن",
+    "gloss": "tadris kardan"
+  },
+  "92": {
+    "fa": "تمام شدن",
+    "gloss": "tamAm shodan"
+  },
+  "93": {
+    "fa": "توانستن",
+    "gloss": "tavAnestan"
+  },
+  "94": {
+    "fa": "تو",
+    "gloss": "to"
+  },
+  "95": {
+    "fa": "و",
+    "gloss": "va"
+  },
+  "96": {
+    "fa": "یاد دادن",
+    "gloss": "yad dadan"
+  },
+  "97": {
+    "fa": "یاد گرفتن",
+    "gloss": "yad gereftan"
+  },
+  "98": {
+    "fa": "ذخیره کردن",
+    "gloss": "zakhireh kardan"
+  },
+  "99": {
+    "fa": "زیاد",
+    "gloss": "ziyAd"
+  },
+  "100": {
+    "fa": "زود",
+    "gloss": "zod"
+  }
+}
