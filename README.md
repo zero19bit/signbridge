@@ -66,6 +66,13 @@ uvicorn signbridge_api.main:app --app-dir . --reload --port 8000
 The web app can remain running; refresh the page after the API restarts.
 
 
+
+## Live demo: classify a complete isolated sign
+
+The live demo uses a **record-then-classify** workflow. Start the camera, click **شروع ضبط یک علامت**, perform one complete sign, then click **پایان حرکت و تشخیص**. The browser sends the entire captured sequence to `POST /api/v1/predict/clip`; the API resamples the complete clip to the same 32-frame input length used by training and returns the top-five candidates.
+
+This is deliberately different from classifying an arbitrary rolling 32-frame webcam window. ISLR101 contains isolated sign clips, so the complete-clip workflow better matches the training distribution. The returned softmax score is a model score, not a calibrated probability or proof that the sign was translated correctly. Validate any demonstration labels with an Iranian Sign Language user.
+
 ## Temporal recognition and live inference
 
 ISLR101 contains complete isolated-sign video sequences, not static hand poses. The training pipeline resamples each clip to a fixed temporal sequence and trains a bidirectional GRU over all frames. Manual webcam recording is **not required** to train the 101-class ISLR101 model.
