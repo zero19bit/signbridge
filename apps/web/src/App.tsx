@@ -11,7 +11,7 @@ const SUGGESTED_LABELS=['سلام','ممنون','بله','خیر','کمک'];
 
 type SampleStats={total:number;by_label:Record<string,number>;by_signer:Record<string,number>;target_per_label:number};
 const EMPTY_STATS:SampleStats={total:0,by_label:{},by_signer:{},target_per_label:15};
-const points=(xs?:Array<{x:number;y:number;z:number}>):Point[]=> (xs||[]).map(p=>({...p,visibility:1}));
+const points=(xs?:Array<{x:number;y:number;z:number;visibility?:number}>):Point[]=> (xs||[]).map(p=>({...p,visibility:p.visibility??1}));
 
 export default function App(){
   const video=useRef<HTMLVideoElement>(null);
