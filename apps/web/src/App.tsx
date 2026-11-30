@@ -33,7 +33,7 @@ export default function App(){
   const [model,setModel]=useState(false);
   const [fps,setFps]=useState(0);
   const [hands,setHands]=useState(0);
-  const [prediction,setPrediction]=useState('مدل آموزش‌دیده بارگذاری نشده');
+  const [prediction,setPrediction]=useState('دست را مقابل دوربین قرار دهید');
   const [confidence,setConfidence]=useState(0);
   const [captions,setCaptions]=useState<string[]>([]);
   const [label,setLabel]=useState('سلام');
@@ -121,11 +121,14 @@ export default function App(){
         if(message.type==='ready')setModel(!!message.model_loaded);
         if(message.type==='info')setStatus(message.message||'');
         if(message.type==='prediction'){
-          setPrediction(message.label||'در حال تحلیل');
+          const label=message.label||'';
+          const isPrompt=label==='دست را مقابل دوربین قرار دهید';
+          const accepted=message.accepted??((message.confidence||0)>=0.85);
+          setPrediction(isPrompt?label:(accepted?label:'علامت نامطمئن'));
           setConfidence(message.confidence||0);
         }
         if(message.type==='final'&&message.text){
-          setCaptions(old=>[...old,message.text!].slice(-8));
+          setCaptions(old=>old[old.length-1]===message.text?old:[...old,message.text!].slice(-8));
           if(soundRef.current)speak(message.text);
         }
       };
@@ -283,7 +286,7 @@ export default function App(){
         <div className="prediction">{prediction}</div>
         <p>اطمینان مدل: {Math.round(confidence*100)}%</p>
         <div className="captions">
-          {captions.length?captions.map((caption,index)=><p key={index}>{caption}</p>):'پس از آموزش مدل، خروجی تشخیص اینجا نمایش داده می‌شود.'}
+          {captions.length?captions.map((caption,index)=><p key={index}>{caption}</p>):'علامت‌های تأییدشده با اطمینان کافی اینجا نمایش داده می‌شوند.'}
         </div>
         <label><input type="checkbox" checked={sound} onChange={event=>setSound(event.target.checked)}/> پخش خودکار گفتار فارسی</label>
         <button className="secondary" onClick={()=>captions.length&&speak(captions.join('، '))}>پخش زیرنویس</button>
