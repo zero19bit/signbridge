@@ -11,7 +11,7 @@ from uuid import uuid4
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from .schemas import SamplePayload, SampleResponse
+from .schemas import ClipPredictionPayload, SamplePayload, SampleResponse
 from .features import resample_frames, SEQ_LEN
 from .model import SignModel
 
@@ -121,6 +121,52 @@ def save_sample(payload: SamplePayload):
         label=payload.label,
         signer_id=payload.signer_id,
     )
+
+
+
+
+@app.post("/api/v1/predict/clip")
+def predict_clip(payload: ClipPredictionPayload):
+    """Classify one complete isolated sign clip, matching the training setup."""
+    if not recognizer.loaded:
+        raise HTTPException(status_code=503, detail="مدل آموزش‌دیده بارگذاری نشده است.")
+
+    frames = [frame.model_dump() for frame in payload.frames]
+    hand_frames = sum(1 for frame in frames if frame.get("left_hand") or frame.get("right_hand"))
+    if hand_frames < max(6, int(len(frames) * 0.5)):
+        raise HTTPException(
+            status_code=422,
+            detail=f"دست فقط در {hand_frames} فریم از {len(frames)} فریم دیده شده است. کل حرکت را در محدوده دوربین اجرا کن.",
+        )
+
+    duration_ms = frames[-1]["timestamp"] - frames[0]["timestamp"]
+    if duration_ms < 600:
+        raise HTTPException(status_code=422, detail="ویدئوی علامت خیلی کوتاه است؛ حرکت را کامل و با مکث کوتاه ضبط کن.")
+
+    try:
+        result = recognizer.predict_details(resample_frames(frames), top_k=5)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"خطا در تحلیل حرکت: {exc}") from exc
+    if result is None:
+        raise HTTPException(status_code=503, detail=recognizer.error or "مدل آماده پیش‌بینی نیست.")
+
+    topk = result["topk"]
+    confidence = float(result["confidence"])
+    second_confidence = float(topk[1]["confidence"]) if len(topk) > 1 else 0.0
+    min_confidence = float(os.getenv("SIGNBRIDGE_CLIP_CONFIDENCE", "0.50"))
+    min_margin = float(os.getenv("SIGNBRIDGE_CLIP_MARGIN", "0.08"))
+    accepted = confidence >= min_confidence and (confidence - second_confidence) >= min_margin
+
+    return {
+        "label": result["label"],
+        "confidence": confidence,
+        "topk": topk,
+        "accepted": accepted,
+        "frames": len(frames),
+        "hand_frames": hand_frames,
+        "duration_ms": duration_ms,
+        "note": "امتیاز مدل احتمال کالیبره‌شده یا تضمین ترجمه صحیح نیست.",
+    }
 
 
 @app.websocket("/api/v1/sessions/{session_id}/stream")
