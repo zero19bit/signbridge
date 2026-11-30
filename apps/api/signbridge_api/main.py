@@ -62,6 +62,7 @@ def model_status():
         "loaded": recognizer.loaded,
         "classes": recognizer.labels,
         "class_count": len(recognizer.labels),
+        "metadata": recognizer.metadata,
         "confidence_threshold": float(os.getenv("SIGNBRIDGE_CONFIDENCE", "0.85")),
         "error": recognizer.error,
         "checkpoint": str(recognizer.path),
@@ -191,11 +192,12 @@ async def stream(websocket: WebSocket, session_id: str):
             if len(window) < SEQ_LEN:
                 continue
 
-            result = recognizer.predict(resample_frames(list(window)))
+            result = recognizer.predict_details(resample_frames(list(window)), top_k=5)
             if result is None:
                 continue
 
-            label, confidence = result
+            label = result["label"]
+            confidence = result["confidence"]
             accepted = confidence >= threshold
 
             await websocket.send_json({
@@ -204,6 +206,7 @@ async def stream(websocket: WebSocket, session_id: str):
                 "confidence": confidence,
                 "accepted": accepted,
                 "stable": False,
+                "topk": result["topk"],
             })
 
             if confidence < release_threshold:
