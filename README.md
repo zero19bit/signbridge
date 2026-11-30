@@ -30,22 +30,20 @@ cd ../..
 pip install -r ml/requirements.txt
 ```
 
-### 2. Download dataset files
+### 2. Download and train with one command
 
-From the repository root:
+From the repository root, with the API virtual environment active:
 
 ```bash
-bash scripts/download_islr101.sh
+bash scripts/train_islr101.sh
 ```
 
-This downloads the train/test pose arrays and their label arrays into `data/islr101/`. The raw data is not committed to Git.
+The script downloads the train/test pose arrays if they are missing, checks the required dependencies, trains the model, evaluates it, and saves `ml/models/signbridge.pt`. The raw dataset is not committed to Git.
 
-### 3. Train
-
-From the repository root, with the virtual environment still active:
+Optional settings:
 
 ```bash
-python -m ml.signbridge_ml.train --source islr101 --epochs 30
+EPOCHS=40 BATCH_SIZE=16 bash scripts/train_islr101.sh
 ```
 
 The training script:
