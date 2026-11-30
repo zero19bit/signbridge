@@ -1,85 +1,92 @@
 # SignBridge
 
-**Persian Sign Language Recognition — festival MVP**
+**Iranian Sign Language recognition — festival MVP**
 
-SignBridge is an experimental webcam prototype for collecting consented motion-landmark samples and training a limited-vocabulary Iranian Sign Language classifier. It is not a validated general-purpose interpreter.
+SignBridge is an experimental webcam prototype for recognizing a limited vocabulary of Iranian Sign Language signs. It extracts MediaPipe landmarks, maps them into the 67-joint OpenPose layout used by ISLR101, and classifies short isolated-sign sequences with a temporal GRU.
 
-## Current scope
+This is a research/demo prototype, not a validated general-purpose or continuous conversation interpreter.
 
-- Browser webcam capture with explicit camera permission.
-- MediaPipe hand and pose landmark extraction in the browser.
-- WebSocket streaming of timestamped landmarks to FastAPI.
-- Consent-based, labeled sample collection.
-- Temporal GRU classifier and live caption interface.
-- Optional Persian browser text-to-speech.
+## Current pipeline
 
-## Important limitation
+- Browser webcam capture and MediaPipe hand/pose extraction.
+- 67-joint feature adapter: BODY_25 + left hand + right hand.
+- FastAPI WebSocket stream for live inference.
+- Dataset download and training pipeline for ISLR101 (101 isolated signs).
+- Consent-based local sample collection for later adaptation.
+- Live Persian captions and optional browser text-to-speech.
 
-ISLR101 is a word-level / isolated-sign dataset. It does not by itself provide continuous conversational translation. This MVP recognizes only the labels represented in its own permitted training samples. It must not be described as unrestricted Persian Sign Language translation. Sign labels and recordings should be reviewed by fluent Iranian Sign Language users.
+## Train from ISLR101
 
-## Install and run
+The repository provides an optional downloader for the ISLR101 pose arrays referenced by the dataset authors. The dataset paper describes 101 isolated signs and 10 signers. The repository's label/name metadata provides the class order used by the Persian label map.
 
-Run commands from the repository root.
+### 1. Install training dependencies
 
-### JavaScript dependencies and MediaPipe assets
-
-```bash
-npm install --include=dev
-npm run setup:vision-assets
-npm run dev:web
-```
-
-Open `http://localhost:5173`. Camera access requires localhost or HTTPS and explicit browser permission.
-
-### API
-
-In another terminal:
+Use the API virtual environment already created for this project:
 
 ```bash
-python -m venv .venv
+cd ~/signbridge/apps/api
 source .venv/bin/activate
-pip install -r apps/api/requirements.txt
-uvicorn signbridge_api.main:app --app-dir apps/api --reload --host 0.0.0.0 --port 8000
+cd ../..
+pip install -r ml/requirements.txt
 ```
 
-Health: `http://localhost:8000/health`
-
-Dataset counts: `http://localhost:8000/api/v1/samples/stats`
-
-## Collect training samples
-
-1. Start both the API and web app.
-2. Enable the camera and wait for the WebSocket connection.
-3. Enter a short label and an anonymous signer ID (for example `signer_01`).
-4. Obtain the signer's informed consent.
-5. Record one complete sign for about 2–4 seconds, then stop.
-6. Repeat each label at least 15 times; include multiple signers and natural variations.
-7. Only use labels verified by a fluent Iranian Sign Language user.
-
-The API rejects clips that are too short or contain no hand landmarks in most frames. It stores landmark coordinates in `data/samples.jsonl`, not raw video. Landmark data is still potentially sensitive biometric data: protect it and delete it when no longer needed.
-
-## Train the model
+### 2. Download dataset files
 
 From the repository root:
 
 ```bash
-pip install -r ml/requirements.txt
-python -m ml.signbridge_ml.train --epochs 45
+bash scripts/download_islr101.sh
 ```
 
-The script uses a signer-held-out validation split when the data supports it; otherwise it warns that validation is clip-level. A small dataset can overfit and is not evidence of general translation accuracy.
+This downloads the train/test pose arrays and their label arrays into `data/islr101/`. The raw data is not committed to Git.
 
-After training, restart the API so it loads the new checkpoint:
+### 3. Train
+
+From the repository root, with the virtual environment still active:
 
 ```bash
-# stop uvicorn with Ctrl+C, then run it again
-uvicorn signbridge_api.main:app --app-dir apps/api --reload --host 0.0.0.0 --port 8000
+python -m ml.signbridge_ml.train --source islr101 --epochs 30
 ```
 
-## Data, licensing, and privacy
+The training script:
+- checks the dataset tensor layout;
+- converts each sequence to the same 67-joint, 201-feature representation used by the live camera;
+- trains a bidirectional GRU;
+- creates a stratified validation split from the official training partition;
+- evaluates once on the provided official test partition;
+- saves `ml/models/signbridge.pt`.
 
-Do not commit `data/samples.jsonl`, raw videos, or personally identifying recordings. Store datasets outside Git and use anonymous signer IDs. Obtain informed consent and confirm dataset/model licenses before use.
+### 4. Restart the API
 
-## Safety
+Stop the running API with Ctrl+C and restart it so the checkpoint is loaded:
 
-Do not use this prototype for medical, legal, emergency, or other high-stakes communication. Always let the signer review and correct captions. Continuous free-form translation remains future work.
+```bash
+cd apps/api
+uvicorn signbridge_api.main:app --app-dir . --reload --port 8000
+```
+
+The web app can remain running; refresh the page after the API restarts.
+
+## Train from samples recorded in the web app
+
+After collecting consented samples, you can train a smaller local vocabulary:
+
+```bash
+python -m ml.signbridge_ml.train --source local --epochs 40
+```
+
+This replaces the 101-class checkpoint with a model for the locally recorded labels. Do not do this until you have at least two labels and several varied examples per label. For a meaningful evaluation, record multiple signers and reserve at least one signer for validation.
+
+## Data, licensing, and limitations
+
+ISLR101 is an isolated-word dataset, not a continuous sentence corpus. It can support a limited-vocabulary word-recognition demonstration, but it does not establish continuous Persian Sign Language translation.
+
+The upstream ISLR101 GitHub repository does not include an explicit software/data license file. The dataset must not be redistributed from this repository. Before public distribution, commercial use, or publishing trained weights derived from it, obtain and follow the dataset authors' permission and terms. Cite: Hossein Ranjbar and Alireza Taheri, “ISLR101: an Iranian Word-Level Sign Language Recognition Dataset” (2025), and the upstream repository.
+
+The upstream train/test partitions contain all listed signers across both partitions, so the provided test accuracy is clip-level, not a signer-independent generalization estimate. Report it as a benchmark result, not as real-world translation accuracy.
+
+## Privacy and safety
+
+Do not commit `data/islr101/`, `data/samples.jsonl`, raw videos, or identifying recordings. The app stores landmark coordinates, which may still be sensitive biometric data. Obtain informed consent, use anonymous signer IDs, and protect/delete data appropriately.
+
+Do not rely on this prototype for medical, legal, emergency, or other high-stakes communication. Always let the signer review and correct captions. Continuous free-form translation remains future work.
