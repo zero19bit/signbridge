@@ -65,6 +65,27 @@ uvicorn signbridge_api.main:app --app-dir . --reload --port 8000
 
 The web app can remain running; refresh the page after the API restarts.
 
+
+## Emergency camera calibration for the live demo
+
+The 101-class ISLR101 checkpoint is trained from OpenPose landmarks, while the browser demo extracts MediaPipe landmarks. The feature adapter maps both to 67 points, but this is still a cross-extractor domain shift. A strong score on the dataset's own clip split does not guarantee reliable predictions from a different webcam, signer, or landmark extractor.
+
+If the live demo repeatedly predicts one word, do **not** present that as successful translation. Build a small camera-matched vocabulary instead:
+
+1. Ask a signer who knows Iranian Sign Language to demonstrate each target sign consistently.
+2. In the web app's **ساخت دیتاست آموزشی** panel, enter one label and an anonymous signer ID.
+3. Give informed consent, record the sign for about 2–4 seconds, then stop and save it.
+4. Record **10–15 varied clips per label** (different starts/stops and natural repetitions). Start with only 5–10 signs that can be demonstrated and verified at the festival.
+5. From the repository root, with the API virtual environment active, run:
+
+   ```bash
+   bash scripts/train_local.sh
+   ```
+
+6. Restart FastAPI. The local checkpoint replaces the 101-class model for this demo. The script keeps a backup of the original checkpoint at `ml/models/signbridge_islr101_backup.pt`.
+
+At least 3 samples per label are required to run the trainer, but this is only a technical minimum, not a reliable dataset. If there are fewer than 10 per label, expect overfitting. Never label an unverified gesture as correct; ask an Iranian Sign Language user to validate the vocabulary and output.
+
 ## Train from samples recorded in the web app
 
 After collecting consented samples, you can train a smaller local vocabulary:
