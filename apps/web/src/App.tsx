@@ -1,9 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {FilesetResolver,HandLandmarker,PoseLandmarker} from '@mediapipe/tasks-vision';
-import type {FrameFeatures,Point,ServerMessage} from './types';
+import type {FrameFeatures,Point} from './types';
 
 const API=import.meta.env.VITE_API_URL||'http://localhost:8000';
-const WS=import.meta.env.VITE_WS_URL||'ws://localhost:8000';
 const WASM=import.meta.env.VITE_MEDIAPIPE_WASM_PATH||'/mediapipe/wasm';
 const HAND=import.meta.env.VITE_HAND_MODEL_PATH||'/models/hand_landmarker.task';
 const POSE=import.meta.env.VITE_POSE_MODEL_PATH||'/models/pose_landmarker_lite.task';
@@ -19,12 +18,13 @@ export default function App(){
   const stream=useRef<MediaStream|null>(null);
   const hand=useRef<HandLandmarker|null>(null);
   const pose=useRef<PoseLandmarker|null>(null);
-  const socket=useRef<WebSocket|null>(null);
   const raf=useRef(0);
   const last=useRef(-1);
   const sent=useRef(0);
   const frames=useRef<FrameFeatures[]>([]);
   const record=useRef(false);
+  const clipFrames=useRef<FrameFeatures[]>([]);
+  const clipRecord=useRef(false);
   const soundRef=useRef(false);
 
   const [on,setOn]=useState(false);
@@ -41,6 +41,9 @@ export default function App(){
   const [signerId,setSignerId]=useState('signer_01');
   const [consent,setConsent]=useState(false);
   const [recording,setRecording]=useState(false);
+  const [clipRecording,setClipRecording]=useState(false);
+  const [classifying,setClassifying]=useState(false);
+  const [clipStatus,setClipStatus]=useState('برای آزمایش، یک علامت کامل را ضبط کن.');
   const [sampleStatus,setSampleStatus]=useState('');
   const [sound,setSound]=useState(false);
   const [stats,setStats]=useState<SampleStats>(EMPTY_STATS);
@@ -58,13 +61,13 @@ export default function App(){
 
   const stop=()=>{
     record.current=false;
+    clipRecord.current=false;
     setRecording(false);
+    setClipRecording(false);
     cancelAnimationFrame(raf.current);
-    socket.current?.close();
     stream.current?.getTracks().forEach(t=>t.stop());
     hand.current?.close();
     pose.current?.close();
-    socket.current=null;
     stream.current=null;
     hand.current=null;
     pose.current=null;
@@ -115,27 +118,15 @@ export default function App(){
       });
       setOn(true);
 
-      const ws=new WebSocket(WS+'/api/v1/sessions/'+crypto.randomUUID()+'/stream');
-      socket.current=ws;
-      ws.onmessage=event=>{
-        const message=JSON.parse(event.data) as ServerMessage;
-        if(message.type==='ready')setModel(!!message.model_loaded);
-        if(message.type==='info')setStatus(message.message||'');
-        if(message.type==='prediction'){
-          setTopPredictions(message.topk||[]);
-          const label=message.label||'';
-          const isPrompt=label==='دست را مقابل دوربین قرار دهید';
-          const accepted=message.accepted??((message.confidence||0)>=0.85);
-          setPrediction(isPrompt?label:(accepted?label:'علامت نامطمئن'));
-          setConfidence(message.confidence||0);
-        }
-        if(message.type==='final'&&message.text){
-          setCaptions(old=>old[old.length-1]===message.text?old:[...old,message.text!].slice(-8));
-          if(soundRef.current)speak(message.text);
-        }
-      };
-      ws.onopen=()=>setStatus('اتصال زنده برقرار شد.');
-      ws.onerror=()=>setStatus('سرور متصل نیست؛ FastAPI را اجرا کنید.');
+      try{
+        const modelResponse=await fetch(API+'/api/v1/model/status');
+        const modelInfo=await modelResponse.json();
+        setModel(!!modelInfo.loaded);
+        if(!modelInfo.loaded)setStatus(modelInfo.error||'مدل آموزش‌دیده بارگذاری نشده است.');
+      }catch{
+        setModel(false);
+        setStatus('ارتباط با API برقرار نشد؛ FastAPI را بررسی کن.');
+      }
 
       let count=0;
       let lastFps=performance.now();
@@ -191,10 +182,6 @@ export default function App(){
           // on the prediction WebSocket being connected.
           if(record.current)frames.current.push(frame);
 
-          if(socket.current?.readyState===WebSocket.OPEN&&now-sent.current>90){
-            socket.current.send(JSON.stringify({type:'frame',frame}));
-            sent.current=now;
-          }
 
           count++;
           if(now-lastFps>1000){
@@ -206,7 +193,7 @@ export default function App(){
         raf.current=requestAnimationFrame(loop);
       };
       raf.current=requestAnimationFrame(loop);
-      setStatus('بینایی ماشین آماده است؛ دست‌ها را مقابل دوربین قرار دهید.');
+      setStatus('دوربین آماده است؛ برای تشخیص، یک علامت کامل را ضبط کن.');
     }catch(error){
       setStatus(error instanceof Error?error.message:'راه‌اندازی دوربین ناموفق بود.');
       stop();
@@ -258,6 +245,65 @@ export default function App(){
     }
   };
 
+
+  const beginClip=()=>{
+    if(!on){
+      setClipStatus('ابتدا دوربین را فعال کن.');
+      return;
+    }
+    clipFrames.current=[];
+    clipRecord.current=true;
+    setClipRecording(true);
+    setClipStatus('در حال ضبط؛ علامت را از ابتدا تا انتها اجرا کن، سپس پایان را بزن.');
+    setPrediction('در حال ضبط علامت…');
+    setTopPredictions([]);
+    setConfidence(0);
+  };
+
+  const finishClip=async()=>{
+    clipRecord.current=false;
+    setClipRecording(false);
+    const captured=clipFrames.current;
+    if(captured.length<12){
+      setClipStatus('ضبط خیلی کوتاه بود؛ علامت را حدود ۱ تا ۴ ثانیه کامل اجرا کن.');
+      setPrediction('نمونه کافی نیست');
+      return;
+    }
+    const handFrames=captured.filter(frame=>frame.left_hand.length||frame.right_hand.length).length;
+    if(handFrames<Math.max(6,Math.floor(captured.length*0.5))){
+      setClipStatus('دست در تعداد کافی از فریم‌ها دیده نشده؛ نور و فاصله دوربین را بررسی کن.');
+      setPrediction('علامت قابل تحلیل نیست');
+      return;
+    }
+    setClassifying(true);
+    setClipStatus('در حال تحلیل کل توالی حرکت…');
+    try{
+      const response=await fetch(API+'/api/v1/predict/clip',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({frames:captured})
+      });
+      const result=await response.json();
+      if(!response.ok)throw Error(result.detail||'تحلیل علامت ناموفق بود.');
+      setTopPredictions(result.topk||[]);
+      setConfidence(result.confidence||0);
+      setPrediction(result.accepted?result.label:'نامطمئن · '+result.label);
+      setClipStatus(
+        'تحلیل '+result.frames+' فریم در '+(result.duration_ms/1000).toFixed(1)+' ثانیه؛ '+
+        (result.accepted?'پیشنهاد مدل آماده بررسی است.':'مدل هنوز بین گزینه‌ها اطمینان کافی ندارد.')
+      );
+      if(result.accepted){
+        setCaptions(old=>[...old,result.label].slice(-8));
+        if(soundRef.current)speak(result.label);
+      }
+    }catch(error){
+      setClipStatus(error instanceof Error?error.message:'خطا در ارتباط با API.');
+      setPrediction('تحلیل ناموفق بود');
+    }finally{
+      setClassifying(false);
+    }
+  };
+
   const currentCount=stats.by_label[label.trim()]||0;
 
   return <main>
@@ -269,7 +315,7 @@ export default function App(){
     <section className="hero">
       <small>PERSIAN SIGN LANGUAGE · LIVE LAB</small>
       <h1>ارتباط، بدون مرز.</h1>
-      <p>استخراج حرکات زنده و ساخت دیتاست برای آموزش تشخیص علامت‌های زبان اشاره ایرانی.</p>
+      <p>ضبط یک علامت کامل و تحلیل توالی حرکتی با مدل آموزش‌دیده زبان اشاره ایرانی.</p>
     </section>
 
     <section className="grid">
@@ -281,6 +327,12 @@ export default function App(){
           {!on&&<div className="placeholder">برای شروع، دوربین را فعال کنید.</div>}
         </div>
         <button onClick={on?stop:start} disabled={busy}>{busy?'در حال راه‌اندازی…':on?'خاموش کردن دوربین':'فعال‌سازی دوربین'}</button>
+        <div className="sign-test-controls">
+          {clipRecording
+            ?<button onClick={finishClip} disabled={classifying}>پایان حرکت و تشخیص</button>
+            :<button className="secondary" onClick={beginClip} disabled={!on||classifying}>شروع ضبط یک علامت</button>}
+          <p>{clipStatus}</p>
+        </div>
         <p>{status}</p>
         <div className="stats">
           <span>{fps} FPS</span>
@@ -292,6 +344,7 @@ export default function App(){
       <div className="panel">
         <h2>زیرنویس فارسی</h2>
         <div className="prediction">{prediction}</div>
+        <p>نتیجه مربوط به یک کلیپ کامل است؛ امتیاز مدل به‌تنهایی تضمین ترجمه صحیح نیست.</p>
         <p>اطمینان مدل: {Math.round(confidence*100)}%</p>
         {topPredictions.length>0&&<div className="top-predictions">
           <span>سه احتمال برتر مدل</span>
