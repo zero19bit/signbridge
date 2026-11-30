@@ -6,3 +6,6 @@ __pycache__/
 .env
 ml/models/*.pt
 data/samples.jsonl
+data/islr101/
+*.npy
+*.npz
