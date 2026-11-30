@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 class Point(BaseModel):
     x: float
@@ -14,10 +14,22 @@ class Frame(BaseModel):
 
 class SamplePayload(BaseModel):
     label: str = Field(min_length=1, max_length=80)
-    frames: list[Frame] = Field(min_length=8, max_length=500)
+    signer_id: str = Field(default="signer_01", min_length=1, max_length=64)
+    frames: list[Frame] = Field(min_length=8, max_length=400)
     consent: bool
+
+    @field_validator("label", "signer_id")
+    @classmethod
+    def strip_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("این فیلد نمی‌تواند خالی باشد.")
+        return value
 
 class SampleResponse(BaseModel):
     saved: bool
     frames: int
+    hand_frames: int
     total_samples: int
+    label: str
+    signer_id: str
