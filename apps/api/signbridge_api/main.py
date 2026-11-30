@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import json
 import os
 import sys
@@ -21,7 +22,7 @@ DATA_DIR = ROOT / "data"
 SAMPLES_FILE = DATA_DIR / "samples.jsonl"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="SignBridge API", version="0.2.0")
+app = FastAPI(title="SignBridge API", version="0.3.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -48,7 +49,11 @@ def read_sample_rows():
 
 @app.get("/health")
 def health():
-    return {"ok": True, "service": "signbridge-api", "model_loaded": recognizer.loaded}
+    return {
+        "ok": True,
+        "service": "signbridge-api",
+        "model_loaded": recognizer.loaded,
+    }
 
 
 @app.get("/api/v1/model/status")
@@ -56,6 +61,8 @@ def model_status():
     return {
         "loaded": recognizer.loaded,
         "classes": recognizer.labels,
+        "class_count": len(recognizer.labels),
+        "confidence_threshold": float(os.getenv("SIGNBRIDGE_CONFIDENCE", "0.85")),
         "error": recognizer.error,
         "checkpoint": str(recognizer.path),
     }
@@ -119,20 +126,30 @@ def save_sample(payload: SamplePayload):
 async def stream(websocket: WebSocket, session_id: str):
     await websocket.accept()
     window: deque[dict] = deque(maxlen=SEQ_LEN)
+
     candidate_label = None
     stable_count = 0
     emitted_label = None
+    low_confidence_count = 0
+    no_hand_count = 0
+    no_hand_notice_sent = False
+
+    threshold = float(os.getenv("SIGNBRIDGE_CONFIDENCE", "0.85"))
+    release_threshold = float(os.getenv("SIGNBRIDGE_RELEASE_CONFIDENCE", "0.55"))
+    required_stable_frames = int(os.getenv("SIGNBRIDGE_STABLE_FRAMES", "5"))
+    required_release_frames = int(os.getenv("SIGNBRIDGE_RELEASE_FRAMES", "8"))
 
     await websocket.send_json({
         "type": "ready",
         "session_id": session_id,
         "model_loaded": recognizer.loaded,
         "classes": recognizer.labels,
+        "confidence_threshold": threshold,
     })
     if not recognizer.loaded:
         await websocket.send_json({
             "type": "info",
-            "message": "تشخیص دست فعال است؛ برای تشخیص علامت‌ها ابتدا نمونه‌های برچسب‌دار جمع‌آوری و مدل آموزش داده شود.",
+            "message": "مدل آموزش‌دیده بارگذاری نشده است؛ وضعیت API و مسیر فایل مدل را بررسی کنید.",
         })
 
     try:
@@ -140,9 +157,38 @@ async def stream(websocket: WebSocket, session_id: str):
             message = await websocket.receive_json()
             if message.get("type") != "frame":
                 continue
+
             frame = message.get("frame") or {}
+            has_hand = bool(frame.get("left_hand") or frame.get("right_hand"))
+
+            if not has_hand:
+                no_hand_count += 1
+                if not no_hand_notice_sent:
+                    await websocket.send_json({
+                        "type": "prediction",
+                        "label": "دست را مقابل دوربین قرار دهید",
+                        "confidence": 0.0,
+                        "accepted": False,
+                        "stable": False,
+                    })
+                    no_hand_notice_sent = True
+
+                if no_hand_count >= 5:
+                    window.clear()
+                    candidate_label = None
+                    stable_count = 0
+                    emitted_label = None
+                    low_confidence_count = 0
+                continue
+
+            no_hand_count = 0
+            no_hand_notice_sent = False
+
+            if not recognizer.loaded:
+                continue
+
             window.append(frame)
-            if len(window) < SEQ_LEN or not recognizer.loaded:
+            if len(window) < SEQ_LEN:
                 continue
 
             result = recognizer.predict(resample_frames(list(window)))
@@ -150,31 +196,48 @@ async def stream(websocket: WebSocket, session_id: str):
                 continue
 
             label, confidence = result
+            accepted = confidence >= threshold
+
             await websocket.send_json({
                 "type": "prediction",
                 "label": label,
                 "confidence": confidence,
+                "accepted": accepted,
                 "stable": False,
             })
 
-            threshold = float(os.getenv("SIGNBRIDGE_CONFIDENCE", "0.80"))
-            if confidence >= threshold:
-                if label == candidate_label:
-                    stable_count += 1
-                else:
-                    candidate_label, stable_count = label, 1
-
-                if stable_count >= 3 and label != emitted_label:
-                    await websocket.send_json({
-                        "type": "final",
-                        "text": label,
-                        "confidence": confidence,
-                        "stable": True,
-                    })
-                    emitted_label = label
+            if confidence < release_threshold:
+                low_confidence_count += 1
             else:
-                candidate_label = None
+                low_confidence_count = 0
+
+            # A sustained low-confidence interval indicates the signer has
+            # left the previous sign; a brief confidence wobble does not.
+            if low_confidence_count >= required_release_frames:
                 emitted_label = None
+                candidate_label = None
                 stable_count = 0
+                low_confidence_count = 0
+
+            if not accepted:
+                candidate_label = None
+                stable_count = 0
+                continue
+
+            if label == candidate_label:
+                stable_count += 1
+            else:
+                candidate_label = label
+                stable_count = 1
+
+            if stable_count >= required_stable_frames and label != emitted_label:
+                await websocket.send_json({
+                    "type": "final",
+                    "text": label,
+                    "confidence": confidence,
+                    "stable": True,
+                })
+                emitted_label = label
+
     except WebSocketDisconnect:
         return
