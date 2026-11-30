@@ -66,25 +66,23 @@ uvicorn signbridge_api.main:app --app-dir . --reload --port 8000
 The web app can remain running; refresh the page after the API restarts.
 
 
-## Emergency camera calibration for the live demo
+## Temporal recognition and live inference
 
-The 101-class ISLR101 checkpoint is trained from OpenPose landmarks, while the browser demo extracts MediaPipe landmarks. The feature adapter maps both to 67 points, but this is still a cross-extractor domain shift. A strong score on the dataset's own clip split does not guarantee reliable predictions from a different webcam, signer, or landmark extractor.
+ISLR101 contains complete isolated-sign video sequences, not static hand poses. The training pipeline resamples each clip to a fixed temporal sequence and trains a bidirectional GRU over all frames. Manual webcam recording is **not required** to train the 101-class ISLR101 model.
 
-If the live demo repeatedly predicts one word, do **not** present that as successful translation. Build a small camera-matched vocabulary instead:
+The live camera currently sends a rolling 32-frame window. This is a practical baseline, but a rolling window is not guaranteed to start at the beginning and end at the completion of a sign. Therefore, a model can perform well on isolated dataset clips and still behave poorly in a continuous webcam stream. Reliable continuous recognition needs sign-boundary segmentation (or an explicit start/stop capture for each test sign), followed by classification of the complete sequence.
 
-1. Ask a signer who knows Iranian Sign Language to demonstrate each target sign consistently.
-2. In the web app's **ساخت دیتاست آموزشی** panel, enter one label and an anonymous signer ID.
-3. Give informed consent, record the sign for about 2–4 seconds, then stop and save it.
-4. Record **10–15 varied clips per label** (different starts/stops and natural repetitions). Start with only 5–10 signs that can be demonstrated and verified at the festival.
-5. From the repository root, with the API virtual environment active, run:
+The webcam preview is mirrored with CSS, but the raw camera frame sent to MediaPipe is not mirrored. MediaPipe handedness labels assume mirrored input, so the browser adapter swaps its left/right labels before matching the OpenPose feature order.
 
-   ```bash
-   bash scripts/train_local.sh
-   ```
+The API exposes the model's training metadata at `/api/v1/model/status` and returns the top-five class probabilities for each live prediction. Use these diagnostics to distinguish a genuinely ambiguous sign from a model that has collapsed onto one class.
 
-6. Restart FastAPI. The local checkpoint replaces the 101-class model for this demo. The script keeps a backup of the original checkpoint at `ml/models/signbridge_islr101_backup.pt`.
+For the 101-class demo, train from ISLR101:
 
-At least 3 samples per label are required to run the trainer, but this is only a technical minimum, not a reliable dataset. If there are fewer than 10 per label, expect overfitting. Never label an unverified gesture as correct; ask an Iranian Sign Language user to validate the vocabulary and output.
+```bash
+bash scripts/train_islr101.sh
+```
+
+Then restart FastAPI. The local-sample collection panel is optional and is only for later camera-specific adaptation; it is not part of the required training workflow.
 
 ## Train from samples recorded in the web app
 
