@@ -35,6 +35,7 @@ export default function App(){
   const [hands,setHands]=useState(0);
   const [prediction,setPrediction]=useState('دست را مقابل دوربین قرار دهید');
   const [confidence,setConfidence]=useState(0);
+  const [topPredictions,setTopPredictions]=useState<Array<{label:string;confidence:number}>>([]);
   const [captions,setCaptions]=useState<string[]>([]);
   const [label,setLabel]=useState('سلام');
   const [signerId,setSignerId]=useState('signer_01');
@@ -121,6 +122,7 @@ export default function App(){
         if(message.type==='ready')setModel(!!message.model_loaded);
         if(message.type==='info')setStatus(message.message||'');
         if(message.type==='prediction'){
+          setTopPredictions(message.topk||[]);
           const label=message.label||'';
           const isPrompt=label==='دست را مقابل دوربین قرار دهید';
           const accepted=message.accepted??((message.confidence||0)>=0.85);
@@ -153,8 +155,11 @@ export default function App(){
 
           (handResult.landmarks||[]).forEach((landmarks,index)=>{
             const side=handResult.handedness?.[index]?.[0]?.categoryName?.toLowerCase()||'';
-            if(side.includes('left'))left=points(landmarks);
-            else right=points(landmarks);
+            // MediaPipe handedness assumes mirrored input. The video passed to
+            // detectForVideo is the raw, unmirrored camera frame; CSS mirrors
+            // only the preview, so swap the reported side to match OpenPose.
+            if(side.includes('left'))right=points(landmarks);
+            else if(side.includes('right'))left=points(landmarks);
           });
 
           const frame:FrameFeatures={
@@ -182,10 +187,13 @@ export default function App(){
           }
 
           // Keep training samples at the same ~11 FPS rate used by live inference.
+          // Sample recording is local to the camera loop and must not depend
+          // on the prediction WebSocket being connected.
+          if(record.current)frames.current.push(frame);
+
           if(socket.current?.readyState===WebSocket.OPEN&&now-sent.current>90){
             socket.current.send(JSON.stringify({type:'frame',frame}));
             sent.current=now;
-            if(record.current)frames.current.push(frame);
           }
 
           count++;
@@ -208,8 +216,8 @@ export default function App(){
   };
 
   const begin=()=>{
-    if(!on||socket.current?.readyState!==WebSocket.OPEN){
-      setSampleStatus('ابتدا دوربین و اتصال سرور را فعال کنید.');
+    if(!on){
+      setSampleStatus('ابتدا دوربین را فعال کنید.');
       return;
     }
     if(!label.trim()||!signerId.trim()||!consent){
@@ -285,6 +293,13 @@ export default function App(){
         <h2>زیرنویس فارسی</h2>
         <div className="prediction">{prediction}</div>
         <p>اطمینان مدل: {Math.round(confidence*100)}%</p>
+        {topPredictions.length>0&&<div className="top-predictions">
+          <span>سه احتمال برتر مدل</span>
+          {topPredictions.slice(0,3).map((item,index)=><div key={item.label}>
+            <span>{index+1}. {item.label}</span>
+            <strong>{Math.round(item.confidence*100)}%</strong>
+          </div>)}
+        </div>}
         <div className="captions">
           {captions.length?captions.map((caption,index)=><p key={index}>{caption}</p>):'علامت‌های تأییدشده با اطمینان کافی اینجا نمایش داده می‌شوند.'}
         </div>
