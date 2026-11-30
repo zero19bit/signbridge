@@ -2,6 +2,9 @@ from __future__ import annotations
 from pathlib import Path
 import os
 
+from .features import FEATURE_DIM
+
+
 class SignModel:
     def __init__(self):
         self.model = None
@@ -19,9 +22,20 @@ class SignModel:
         try:
             import torch
             from ml.signbridge_ml.network import SignGRU
+
             checkpoint = torch.load(self.path, map_location="cpu", weights_only=False)
+            input_dim = int(checkpoint["input_dim"])
+            if input_dim != FEATURE_DIM:
+                raise ValueError(
+                    f"ابعاد مدل ({input_dim}) با ویژگی‌های زنده ({FEATURE_DIM}) یکسان نیست؛ "
+                    "مدل را با نسخه فعلی features.py دوباره آموزش دهید."
+                )
             labels = checkpoint["labels"]
-            model = SignGRU(input_dim=int(checkpoint["input_dim"]), hidden=int(checkpoint.get("hidden", 128)), num_classes=len(labels))
+            model = SignGRU(
+                input_dim=input_dim,
+                hidden=int(checkpoint.get("hidden", 128)),
+                num_classes=len(labels),
+            )
             model.load_state_dict(checkpoint["state_dict"])
             model.eval()
             self.model, self.labels, self.loaded = model, labels, True
