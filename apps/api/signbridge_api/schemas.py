@@ -33,3 +33,8 @@ class SampleResponse(BaseModel):
     total_samples: int
     label: str
     signer_id: str
+
+
+class ClipPredictionPayload(BaseModel):
+    # A complete isolated sign clip, captured from the live camera.
+    frames: list[Frame] = Field(min_length=12, max_length=400)
