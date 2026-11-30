@@ -3,11 +3,13 @@ import json
 import os
 import sys
 import time
-from collections import deque
+from collections import Counter, deque
 from pathlib import Path
 from uuid import uuid4
+
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+
 from .schemas import SamplePayload, SampleResponse
 from .features import resample_frames, SEQ_LEN
 from .model import SignModel
@@ -19,7 +21,7 @@ DATA_DIR = ROOT / "data"
 SAMPLES_FILE = DATA_DIR / "samples.jsonl"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="SignBridge API", version="0.1.0")
+app = FastAPI(title="SignBridge API", version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -29,32 +31,89 @@ app.add_middleware(
 )
 recognizer = SignModel()
 
+
+def read_sample_rows():
+    if not SAMPLES_FILE.exists():
+        return []
+    rows = []
+    with SAMPLES_FILE.open("r", encoding="utf-8") as handle:
+        for line in handle:
+            try:
+                if line.strip():
+                    rows.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return rows
+
+
 @app.get("/health")
 def health():
     return {"ok": True, "service": "signbridge-api", "model_loaded": recognizer.loaded}
 
+
 @app.get("/api/v1/model/status")
 def model_status():
-    return {"loaded": recognizer.loaded, "classes": recognizer.labels, "error": recognizer.error}
+    return {
+        "loaded": recognizer.loaded,
+        "classes": recognizer.labels,
+        "error": recognizer.error,
+        "checkpoint": str(recognizer.path),
+    }
+
+
+@app.get("/api/v1/samples/stats")
+def sample_stats():
+    rows = read_sample_rows()
+    by_label = Counter(str(row.get("label", "unknown")) for row in rows)
+    by_signer = Counter(str(row.get("signer_id", "unknown")) for row in rows)
+    return {
+        "total": len(rows),
+        "by_label": dict(sorted(by_label.items())),
+        "by_signer": dict(sorted(by_signer.items())),
+        "target_per_label": 15,
+    }
+
 
 @app.post("/api/v1/samples", response_model=SampleResponse)
 def save_sample(payload: SamplePayload):
     if not payload.consent:
         raise HTTPException(status_code=400, detail="ذخیره نمونه بدون رضایت مجاز نیست.")
-    if len(payload.frames) < 8:
-        raise HTTPException(status_code=400, detail="برای آموزش، حداقل ۸ فریم لازم است.")
+
+    hand_frames = sum(1 for frame in payload.frames if frame.left_hand or frame.right_hand)
+    required_hand_frames = max(6, int(len(payload.frames) * 0.6))
+    if hand_frames < required_hand_frames:
+        raise HTTPException(
+            status_code=400,
+            detail=f"در {hand_frames} فریم از {len(payload.frames)} فریم دست تشخیص داده شده؛ دست باید در حداقل ۶۰٪ فریم‌ها دیده شود.",
+        )
+
+    duration_ms = payload.frames[-1].timestamp - payload.frames[0].timestamp
+    if duration_ms < 500:
+        raise HTTPException(status_code=400, detail="مدت نمونه خیلی کوتاه است؛ حداقل ۱ ثانیه ضبط کنید.")
+
     record = {
         "sample_id": str(uuid4()),
-        "label": payload.label.strip(),
+        "label": payload.label,
+        "signer_id": payload.signer_id,
         "consent": True,
         "created_at": int(time.time()),
+        "duration_ms": duration_ms,
+        "hand_frames": hand_frames,
         "frames": [frame.model_dump() for frame in payload.frames],
     }
     with SAMPLES_FILE.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-    with SAMPLES_FILE.open("r", encoding="utf-8") as handle:
-        total = sum(1 for line in handle if line.strip())
-    return SampleResponse(saved=True, frames=len(payload.frames), total_samples=total)
+
+    total = len(read_sample_rows())
+    return SampleResponse(
+        saved=True,
+        frames=len(payload.frames),
+        hand_frames=hand_frames,
+        total_samples=total,
+        label=payload.label,
+        signer_id=payload.signer_id,
+    )
+
 
 @app.websocket("/api/v1/sessions/{session_id}/stream")
 async def stream(websocket: WebSocket, session_id: str):
@@ -63,6 +122,7 @@ async def stream(websocket: WebSocket, session_id: str):
     candidate_label = None
     stable_count = 0
     emitted_label = None
+
     await websocket.send_json({
         "type": "ready",
         "session_id": session_id,
@@ -72,8 +132,9 @@ async def stream(websocket: WebSocket, session_id: str):
     if not recognizer.loaded:
         await websocket.send_json({
             "type": "info",
-            "message": "نقاط حرکتی دریافت می‌شوند؛ برای تشخیص واژه باید نمونه‌ها جمع‌آوری و مدل آموزش داده شود.",
+            "message": "تشخیص دست فعال است؛ برای تشخیص علامت‌ها ابتدا نمونه‌های برچسب‌دار جمع‌آوری و مدل آموزش داده شود.",
         })
+
     try:
         while True:
             message = await websocket.receive_json()
@@ -83,9 +144,11 @@ async def stream(websocket: WebSocket, session_id: str):
             window.append(frame)
             if len(window) < SEQ_LEN or not recognizer.loaded:
                 continue
+
             result = recognizer.predict(resample_frames(list(window)))
             if result is None:
                 continue
+
             label, confidence = result
             await websocket.send_json({
                 "type": "prediction",
@@ -93,11 +156,14 @@ async def stream(websocket: WebSocket, session_id: str):
                 "confidence": confidence,
                 "stable": False,
             })
-            if confidence >= float(os.getenv("SIGNBRIDGE_CONFIDENCE", "0.80")):
+
+            threshold = float(os.getenv("SIGNBRIDGE_CONFIDENCE", "0.80"))
+            if confidence >= threshold:
                 if label == candidate_label:
                     stable_count += 1
                 else:
                     candidate_label, stable_count = label, 1
+
                 if stable_count >= 3 and label != emitted_label:
                     await websocket.send_json({
                         "type": "final",
