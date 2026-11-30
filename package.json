@@ -1,1 +1,16 @@
-{"name":"signbridge","private":true,"version":"0.1.0","workspaces":["apps/web"],"scripts":{"dev:web":"npm --workspace apps/web run dev","build:web":"npm --workspace apps/web run build"}}
+{
+  "name": "signbridge",
+  "private": true,
+  "version": "0.1.1",
+  "workspaces": ["apps/web"],
+  "scripts": {
+    "dev:web": "npm --workspace apps/web run dev",
+    "build:web": "npm --workspace apps/web run build",
+    "setup:vision-assets": "bash scripts/prepare-mediapipe-assets.sh"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.1"
+  }
+}
